@@ -270,7 +270,16 @@ footer a{color:var(--b)}
     var qg = (p.qrsGain || 1) * g;
     if (p.kind === 'vpc' || p.kind === 'escapeV') {
       // 心室性：寬 QRS、方向不同、T 相反
-      var vd = p.qrsDir || [-0.5, 0.6, -0.6];
+      if (!p.qrsDir) {
+        // 預設 VPC／VT：右心室出口型（LBBB 形態、下軸）。向量對準 lead II，
+        // 節律條上是又高又寬的 QRS，後面接深而倒置的 T，軸偏轉 ±30° 仍清楚。
+        var vd0 = [0.5, 0.75, -0.45], vn = [-vd0[0], -vd0[1], -vd0[2]];
+        c.push({ t: q0 + 0.045, s: 0.034, a: 1.65 * qg, d: dir(vd0) });
+        c.push({ t: q0 + 0.125, s: 0.032, a: 0.42 * qg, d: dir(vn) });
+        c.push({ t: q0 + 0.29, s: 0.070, a: 0.62 * g, d: dir(vn), T: true });
+        return c;
+      }
+      var vd = p.qrsDir;
       c.push({ t: q0 + 0.02, s: 0.030, a: 2.1 * qg, d: dir(vd) });
       c.push({ t: q0 + 0.075, s: 0.022, a: 0.6 * qg, d: dir([-vd[0], -vd[1], -vd[2]]) });
       c.push({ t: q0 + 0.30, s: 0.060, a: 0.45 * g, d: dir([-vd[0] * 0.8, -vd[1] * 0.8, -vd[2]]), T: true });
@@ -404,7 +413,7 @@ footer a{color:var(--b)}
       }
       case 'vt': {
         var vtrr = 60 / (cfg.hr || (150 + rnd() * 40)); t = 0.2;
-        while (t < dur + 1) { beats.push({ t0: t, beat: sinus({ kind: 'vpc', noP: true, qrsGain: 1.5 }), kind: 'vpc' }); t += vtrr; }
+        while (t < dur + 1) { beats.push({ t0: t, beat: sinus({ kind: 'vpc', noP: true }), kind: 'vpc' }); t += vtrr; }
         break;
       }
       case 'vf': extra.vf = 1; break;
