@@ -271,10 +271,11 @@ footer a{color:var(--b)}
         c.push({ t: q0 + 0.26, s: 0.060, a: 0.55 * g, d: dir(vn), T: true });
         return c;
       }
-      var vd = p.qrsDir;
-      c.push({ t: q0 + 0.02, s: 0.030, a: 2.1 * qg, d: dir(vd) });
-      c.push({ t: q0 + 0.075, s: 0.022, a: 0.6 * qg, d: dir([-vd[0], -vd[1], -vd[2]]) });
-      c.push({ t: q0 + 0.30, s: 0.060, a: 0.45 * g, d: dir([-vd[0] * 0.8, -vd[1] * 0.8, -vd[2]]), T: true });
+      // 指定方向的心室性心搏（心室逸搏、節律器起搏）：比照 VPC，同樣寬大（約 0.16 s）＋相反方向的 ST-T
+      var vd = p.qrsDir, vo = [-vd[0], -vd[1], -vd[2]];
+      c.push({ t: q0 + 0.050, s: 0.036, a: 2.2 * qg, d: dir(vd) });
+      c.push({ t: q0 + 0.150, s: 0.030, a: 0.80 * qg, d: dir(vo) });
+      c.push({ t: q0 + 0.26, s: 0.060, a: 0.50 * g, d: dir(vo), T: true });
       return c;
     }
     if (p.wpw) {
@@ -411,7 +412,7 @@ footer a{color:var(--b)}
       case 'vf': extra.vf = 1; break;
       case 'asystole': break;
       case 'pacedV': case 'pacedDDD': case 'loc': {
-        var prr = 60 / (cfg.hr || 70), pk = 0, pdir = [0.5, -0.7, -0.5];
+        var prr = 60 / (cfg.hr || 70), pk = 0, pdir = [-0.1, -0.85, -0.45];   // 右心室心尖起搏：上軸，lead II 深而寬的負向 QRS
         while (t < dur + 1) {
           var dual = rhythm === 'pacedDDD';
           if (dual) extra.spikes.push({ t: t + 0.04, a: 0.6 });
@@ -593,8 +594,13 @@ footer a{color:var(--b)}
     var s = ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '" font-family="Helvetica,Arial,sans-serif">',
       '<defs><pattern id="sg1" width="' + pxmm + '" height="' + pxmm + '" patternUnits="userSpaceOnUse"><path d="M ' + pxmm + ' 0 L 0 0 0 ' + pxmm + '" fill="none" stroke="#f0b8b8" stroke-width="0.5"/></pattern><pattern id="sg5" width="' + 5 * pxmm + '" height="' + 5 * pxmm + '" patternUnits="userSpaceOnUse"><rect width="' + 5 * pxmm + '" height="' + 5 * pxmm + '" fill="url(#sg1)"/><path d="M ' + 5 * pxmm + ' 0 L 0 0 0 ' + 5 * pxmm + '" fill="none" stroke="#e58a8a" stroke-width="0.9"/></pattern></defs>',
       '<rect width="' + W + '" height="' + H + '" fill="#fff8f6"/><rect width="' + W + '" height="' + H + '" fill="url(#sg5)"/>'];
+    // 基線預設在 70%（上方留 3 mV 給寬大的 VPC）；負向波很深時（如起搏 QRS）自動上移，避免被下緣裁掉
+    var lo = 0, hi = 0, iEnd = Math.min(Math.round(secs * fs), lead.length), rowMmH = rowH / pxmm;
+    for (var q = 0; q < iEnd; q++) { if (lead[q] < lo) lo = lead[q]; if (lead[q] > hi) hi = lead[q]; }
+    var below = Math.max(rowMmH * 0.3, Math.min(-lo * 10 + 2, rowMmH - (hi * 10 + 2)));
+    var baseFrac = 1 - below / rowMmH;
     for (var r = 0; r < rows; r++) {
-      var baseY = r * rowH + rowH * 0.7, x0 = 5 * pxmm, t0 = r * perRow;   // 上方留 3 mV 給寬大的 VPC
+      var baseY = r * rowH + rowH * baseFrac, x0 = 5 * pxmm, t0 = r * perRow;
       s.push('<path d="M0 ' + baseY + ' h' + pxmm + ' v-' + 10 * pxmm + ' h' + 3 * pxmm + ' v' + 10 * pxmm + ' h' + pxmm + '" fill="none" stroke="#111" stroke-width="1.3"/>');
       s.push('<text x="' + (x0 + 6) + '" y="' + (r * rowH + 16) + '" font-size="' + 3.6 * pxmm + '" font-weight="bold" fill="#111">' + (name || 'II') + '</text>');
       var i0 = Math.round(t0 * fs), i1 = Math.min(Math.round((t0 + perRow) * fs), lead.length), d = '';
